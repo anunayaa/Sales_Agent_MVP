@@ -1,0 +1,39 @@
+"""
+RAG orchestration: Customer Question -> Retriever (keyword search) -> Relevant
+Products -> LLM -> Final Response.
+
+This module enforces the "never answer without retrieval" rule from the
+spec — it is the single entry point the chat UI should call. Retrieval is
+implemented in services/search_service.py; swap that module's implementation
+(e.g. for a real vector store) without touching this file if the catalog
+grows large enough to need it.
+"""
+from __future__ import annotations
+
+from prompts.chat_prompts import SYSTEM_PROMPT, RAG_ANSWER_TEMPLATE, build_context_block
+from services import llm_service
+from services.search_service import search_products
+
+
+def _format_history(chat_history: list[dict]) -> str:
+    if not chat_history:
+        return "(no previous messages)"
+    lines = []
+    for turn in chat_history[-6:]:  # keep recent context only
+        speaker = "Customer" if turn["role"] == "user" else "Sales Assistant"
+        lines.append(f"{speaker}: {turn['content']}")
+    return "\n".join(lines)
+
+
+def answer_customer_question(question: str, chat_history: list[dict] | None = None, top_k: int = 3) -> dict:
+    """Returns {'answer': str, 'retrieved': list[dict]} so the caller can log/display sources."""
+    retrieved = search_products(question, top_k=top_k)
+    context = build_context_block(retrieved)
+    history_text = _format_history(chat_history or [])
+
+    user_prompt = RAG_ANSWER_TEMPLATE.format(
+        context=context, history=history_text, question=question
+    )
+    answer = llm_service.generate_simple(SYSTEM_PROMPT, user_prompt)
+
+    return {"answer": answer, "retrieved": retrieved}

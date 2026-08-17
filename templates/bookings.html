@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Appointments · ZenturioTech{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Appointments</h1>
+  <p class="subtitle">Schedule and track deliveries, installations, and visits.</p>
+</div>
+
+<div class="card">
+  <h3>New Booking</h3>
+  <div class="form-row cols-3">
+    <div>
+      <label for="bookingCustomer">Customer</label>
+      <select id="bookingCustomer"></select>
+    </div>
+    <div>
+      <label for="bookingType">Type</label>
+      <select id="bookingType"></select>
+    </div>
+    <div>
+      <label for="bookingDate">Date</label>
+      <input id="bookingDate" type="date">
+    </div>
+  </div>
+  <label for="bookingNotes">Notes (optional)</label>
+  <textarea id="bookingNotes"></textarea>
+  <button class="btn btn-primary mt-2" id="scheduleBtn">Schedule Booking</button>
+</div>
+
+<div class="card">
+  <h3>All Bookings</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Customer</th><th>Type</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody id="bookingsTableBody"></tbody>
+    </table>
+  </div>
+  <p class="empty-state" id="bookingsEmpty" style="display:none;">No bookings yet.</p>
+</div>
+
+<div class="card" id="updateCard" style="display:none;">
+  <h3>Update Status</h3>
+  <div class="form-row cols-3">
+    <div>
+      <label for="updateBookingSelect">Booking</label>
+      <select id="updateBookingSelect"></select>
+    </div>
+    <div>
+      <label for="updateStatusSelect">New status</label>
+      <select id="updateStatusSelect">
+        <option>Scheduled</option>
+        <option>Completed</option>
+        <option>Cancelled</option>
+      </select>
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button class="btn btn-primary btn-block" id="updateStatusBtn">Update</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/bookings.js') }}"></script>
+{% endblock %}

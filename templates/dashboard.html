@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · ZenturioTech{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Good day 👋</h1>
+  <p class="subtitle">Here's what's happening with your sales today.</p>
+</div>
+
+<div class="kpi-row" id="kpiRow">
+  <div class="kpi-card"><div class="kpi-label">Total Customers</div><div class="kpi-value">—</div></div>
+  <div class="kpi-card"><div class="kpi-label">Total Enquiries</div><div class="kpi-value">—</div></div>
+  <div class="kpi-card"><div class="kpi-label">Hot Leads</div><div class="kpi-value">—</div></div>
+  <div class="kpi-card"><div class="kpi-label">Warm Leads</div><div class="kpi-value">—</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>Lead Breakdown</h3>
+    <canvas id="leadChart" height="200"></canvas>
+  </div>
+  <div class="card">
+    <h3>Popular Products (by enquiries)</h3>
+    <canvas id="productChart" height="200"></canvas>
+    <p class="empty-state" id="productChartEmpty" style="display:none;">
+      Product-linked enquiries will appear here once questions are tied to specific products.
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Recent Conversations</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Customer</th><th>Phone</th><th>Lead Status</th><th>Last Active</th></tr>
+      </thead>
+      <tbody id="recentTableBody"></tbody>
+    </table>
+  </div>
+  <p class="empty-state" id="recentEmpty" style="display:none;">No conversations yet.</p>
+</div>
+
+<div class="card ai-card">
+  <div class="card-header-row">
+    <h3>✨ AI Insights — Suggested Follow-ups</h3>
+    <button class="btn btn-primary" id="genFollowupsBtn">Generate follow-up suggestions</button>
+  </div>
+  <p class="subtitle">Customers inactive for 3+ days, with an AI-drafted message for your team to review and send.</p>
+  <div id="followupList" class="mt-1"></div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

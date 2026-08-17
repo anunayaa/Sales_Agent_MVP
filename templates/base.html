@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ZenturioTech · AI Sales{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">✨ ZenturioTech</div>
+      <div class="tagline">AI Sales Command Center</div>
+
+      <nav>
+        <div class="nav-section">Overview</div>
+        <a href="{{ url_for('frontend.dashboard') }}" class="nav-link {{ 'active' if active == 'dashboard' else '' }}">🏠 Dashboard</a>
+
+        <div class="nav-section">Sales</div>
+        <a href="{{ url_for('frontend.chat') }}" class="nav-link {{ 'active' if active == 'chat' else '' }}">💬 AI Assistant</a>
+        <a href="{{ url_for('frontend.customers') }}" class="nav-link {{ 'active' if active == 'customers' else '' }}">👥 Customers</a>
+        <a href="{{ url_for('frontend.quotations') }}" class="nav-link {{ 'active' if active == 'quotations' else '' }}">🧾 Quotations</a>
+
+        <div class="nav-section">Operations</div>
+        <a href="{{ url_for('frontend.bookings') }}" class="nav-link {{ 'active' if active == 'bookings' else '' }}">📅 Appointments</a>
+      </nav>
+
+      {% if not llm_configured %}
+      <div class="sidebar-warning">
+        ⚠️ GROQ_API_KEY not set — Chat, lead scoring, and follow-ups won't work until it's configured in .env
+      </div>
+      {% endif %}
+    </aside>
+
+    <main class="workspace">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

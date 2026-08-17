@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Quotations · ZenturioTech{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Quotation Generator</h1>
+  <p class="subtitle">Build a priced quote and generate a downloadable PDF.</p>
+</div>
+
+<div class="card">
+  <label for="customerSelect">Customer</label>
+  <select id="customerSelect"></select>
+
+  <p class="subtitle small mt-2">Add products</p>
+  <div class="form-row cols-3">
+    <select id="productSelect"></select>
+    <input id="qtyInput" type="number" min="1" value="1">
+    <button class="btn btn-primary" id="addItemBtn">+ Add item</button>
+  </div>
+</div>
+
+<div class="card" id="itemsCard" style="display:none;">
+  <h3>Quote Items</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Line Total</th><th></th></tr></thead>
+      <tbody id="itemsTableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="form-row cols-2 mt-2">
+    <div>
+      <label for="discountInput">Discount %</label>
+      <input id="discountInput" type="number" min="0" max="50" value="0">
+    </div>
+    <div>
+      <label for="taxInput">Tax %</label>
+      <input id="taxInput" type="number" min="0" step="0.5" value="18">
+    </div>
+  </div>
+
+  <div class="summary-card mt-2" id="summaryCard"></div>
+
+  <button class="btn btn-primary mt-2" id="generateBtn">✨ Generate Quotation PDF</button>
+  <div id="downloadArea" class="mt-1"></div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/quotations.js') }}"></script>
+{% endblock %}

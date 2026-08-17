@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Customers · ZenturioTech{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Customers</h1>
+  <p class="subtitle">Browse and search your CRM records.</p>
+</div>
+
+<div class="card">
+  <input id="searchInput" type="text" placeholder="Search by name or phone...">
+  <div class="table-wrap mt-1">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Name</th><th>Phone</th><th>Email</th><th>Budget</th>
+          <th>Interested In</th><th>Lead Status</th><th>Score</th>
+        </tr>
+      </thead>
+      <tbody id="customerTableBody"></tbody>
+    </table>
+  </div>
+  <p class="empty-state" id="customerEmpty" style="display:none;">No customers yet. They'll appear here after using the AI Assistant.</p>
+</div>
+
+<div class="card" id="detailCard" style="display:none;">
+  <h3 id="detailName">Customer Detail</h3>
+  <div class="form-row cols-2 mt-1">
+    <div>
+      <p class="muted" style="font-size:0.82rem;">Phone</p>
+      <p id="detailPhone"></p>
+      <p class="muted" style="font-size:0.82rem; margin-top:0.6rem;">Email</p>
+      <p id="detailEmail"></p>
+      <p class="muted" style="font-size:0.82rem; margin-top:0.6rem;">Budget</p>
+      <p id="detailBudget"></p>
+    </div>
+    <div>
+      <p class="muted" style="font-size:0.82rem;">Lead Status</p>
+      <p id="detailStatus"></p>
+      <p class="muted" style="font-size:0.82rem; margin-top:0.6rem;">Lead Score</p>
+      <p id="detailScore"></p>
+      <p class="muted" style="font-size:0.82rem; margin-top:0.6rem;">Interested Product</p>
+      <p id="detailProduct"></p>
+    </div>
+  </div>
+
+  <div id="detailSummaryBox" style="display:none;" class="card ai-card mt-1">
+    <strong style="font-size:0.85rem;">Conversation Summary</strong>
+    <p id="detailSummary" class="mt-1" style="font-size:0.87rem;"></p>
+  </div>
+
+  <div class="grid-2 mt-2">
+    <div>
+      <h3>Bookings</h3>
+      <div id="detailBookings"></div>
+    </div>
+    <div>
+      <h3>Quotations</h3>
+      <div id="detailQuotations"></div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/customers.js') }}"></script>
+{% endblock %}

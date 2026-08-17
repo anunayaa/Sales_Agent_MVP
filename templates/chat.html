@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant · ZenturioTech{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>AI Sales Assistant <span class="ai-pill">✨ AI-Powered</span></h1>
+  <p class="subtitle">Ask about products, get recommendations, or just say what you need.</p>
+</div>
+
+<div class="chat-layout">
+  <div class="card customer-panel">
+    <h3>Your details</h3>
+    <p class="subtitle small">Phone is how we find or create your CRM record. Other details are optional — the assistant also picks them up automatically as you chat.</p>
+
+    <label for="custPhone">Phone number</label>
+    <input id="custPhone" type="text" placeholder="98765xxxxx">
+
+    <label for="custName">Name (optional)</label>
+    <input id="custName" type="text">
+
+    <label for="custEmail">Email (optional)</label>
+    <input id="custEmail" type="email">
+
+    <label for="custBudget">Budget in ₹ (optional)</label>
+    <input id="custBudget" type="number" min="0" step="1000">
+
+    <div class="lead-status-box" id="leadStatusBox" style="display:none;">
+      <p class="subtitle small">Lead status</p>
+      <div id="leadBadgeContainer" class="mt-1"></div>
+      <div class="progress-track"><div class="progress-fill" id="leadProgress"></div></div>
+      <p class="subtitle small" id="leadSummary"></p>
+    </div>
+  </div>
+
+  <div class="card chat-panel">
+    <div id="chatMessages" class="chat-messages">
+      <div class="chat-empty" id="chatEmptyState">Enter your phone number on the left to start chatting.</div>
+    </div>
+    <form id="chatForm" class="chat-input-row">
+      <input id="chatInput" type="text" placeholder="Ask about a product, get a recommendation..." autocomplete="off" disabled>
+      <button type="submit" class="btn btn-primary" id="chatSendBtn" disabled>Send</button>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}
