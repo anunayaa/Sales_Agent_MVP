@@ -16,10 +16,10 @@ load_dotenv()
 @dataclass(frozen=True)
 class Settings:
     groq_api_key: str = os.getenv("GROQ_API_KEY", "")
-    groq_model: str = os.getenv("GROQ_MODEL", "llama-3.1-70b-versatile")
+    groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
     sqlite_db_path: str = os.getenv("SQLITE_DB_PATH", "database/sales_agent.db")
-    chroma_persist_dir: str = os.getenv("CHROMA_PERSIST_DIR", "vectorstore/chroma_store")
+    
 
     reports_dir: str = os.getenv("REPORTS_DIR", "reports")
     uploads_dir: str = os.getenv("UPLOADS_DIR", "uploads")

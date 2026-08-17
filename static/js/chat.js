@@ -40,14 +40,24 @@ function maybeActivateChat() {
 
 async function onSend(e) {
   e.preventDefault();
-  const phone = phoneInput.value.trim();
   const message = chatInput.value.trim();
+  if (!message) return;
+  chatInput.value = "";
+  await submitMessage(message);
+}
+
+/**
+ * Shared send path used both by the chat input form and by clicking a
+ * product card ("tell me more about X"). Kept separate from onSend so
+ * programmatic sends don't need a fake form-submit event.
+ */
+async function submitMessage(message) {
+  const phone = phoneInput.value.trim();
   if (!phone) { showToast("Enter a phone number first.", true); return; }
   if (!message) return;
 
   maybeActivateChat();
   appendMessage("user", message);
-  chatInput.value = "";
   chatInput.disabled = true;
   chatSendBtn.disabled = true;
 
@@ -79,6 +89,11 @@ async function onSend(e) {
   }
 }
 
+/** Clicking a product card asks the assistant to elaborate on that product. */
+function askAboutProduct(productName) {
+  submitMessage(`Tell me more about the ${productName}`);
+}
+
 function appendMessage(role, text, products) {
   const row = document.createElement("div");
   row.className = `msg-row ${role}`;
@@ -98,12 +113,23 @@ function appendMessage(role, text, products) {
     const grid = document.createElement("div");
     grid.className = "product-grid";
     grid.innerHTML = products.map(p => `
-      <div class="product-card">
+      <div class="product-card" role="button" tabindex="0" title="Ask about this product">
         <div class="name">${escapeHtml(p.name)}</div>
         <div class="category">${escapeHtml(p.category || "")}</div>
         <div class="price">${formatCurrency(p.price)}</div>
       </div>
     `).join("");
+
+    // Attach listeners after insertion rather than inline onclick, so product
+    // names with quotes/special characters can't break the HTML attribute.
+    grid.querySelectorAll(".product-card").forEach((card, i) => {
+      const productName = products[i].name;
+      card.addEventListener("click", () => askAboutProduct(productName));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askAboutProduct(productName); }
+      });
+    });
+
     wrap.appendChild(grid);
   }
 
