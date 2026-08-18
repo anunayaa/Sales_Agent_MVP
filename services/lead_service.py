@@ -26,7 +26,7 @@ class LeadResult:
     reasons: list[str] = field(default_factory=list)
 
 
-BUDGET_THRESHOLD = 50000  # ₹50,000 per spec example
+BUDGET_THRESHOLD = 20000  # ₹20,000 per spec example
 
 
 def score_lead(signals: LeadSignals) -> LeadResult:

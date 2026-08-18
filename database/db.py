@@ -99,6 +99,18 @@ CREATE TABLE IF NOT EXISTS quotations (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers (id)
 );
+
+-- Tracks which products have already been surfaced as a suggestion card in a
+-- given conversation, so the chat doesn't keep re-attaching the same product
+-- to every follow-up reply once it's already been shown.
+CREATE TABLE IF NOT EXISTS shown_products (
+    conversation_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    shown_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (conversation_id, product_id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id),
+    FOREIGN KEY (product_id) REFERENCES products (id)
+);
 """
 
 

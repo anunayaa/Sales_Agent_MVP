@@ -72,12 +72,6 @@ a { text-decoration: none; color: inherit; }
   height: 100vh;
 }
 
-.brand {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #fff;
-}
-
 .tagline {
   font-size: 0.75rem;
   color: var(--sidebar-text-dim);
@@ -409,7 +403,17 @@ textarea { resize: vertical; min-height: 70px; }
   padding: 0.9rem 1.1rem;
   border-top: 1px solid var(--border);
 }
-.chat-input-row input { flex: 1; }
+.chat-input-row input,
+.chat-input-row textarea { 
+  flex: 1; 
+  font-family: inherit;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  resize: vertical;
+  min-height: 40px;
+  max-height: 150px;
+}
 
 /* Product recommendation cards, shown inline in chat */
 .product-grid {

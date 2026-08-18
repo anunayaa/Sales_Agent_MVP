@@ -10,7 +10,9 @@ grows large enough to need it.
 """
 from __future__ import annotations
 
-from prompts.chat_prompts import SYSTEM_PROMPT, RAG_ANSWER_TEMPLATE, build_context_block
+from prompts.chat_prompts import (
+    SYSTEM_PROMPT, RAG_ANSWER_TEMPLATE, build_context_block, format_known_details,
+)
 from services import llm_service
 from services.search_service import search_products
 
@@ -25,14 +27,26 @@ def _format_history(chat_history: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def answer_customer_question(question: str, chat_history: list[dict] | None = None, top_k: int = 3) -> dict:
-    """Returns {'answer': str, 'retrieved': list[dict]} so the caller can log/display sources."""
-    retrieved = search_products(question, top_k=top_k)
+def answer_customer_question(
+    question: str,
+    chat_history: list[dict] | None = None,
+    top_k: int = 3,
+    customer=None,
+) -> dict:
+    """Returns {'answer': str, 'retrieved': list[dict]} so the caller can log/display sources.
+
+    customer: services.crm_service.Customer or None. Passing it lets the LLM
+    see what's already known (so it stops asking for details it already has)
+    and lets retrieval favor products within the customer's stated budget.
+    """
+    max_price = customer.budget if customer and customer.budget else None
+    retrieved = search_products(question, top_k=top_k, max_price=max_price)
     context = build_context_block(retrieved)
     history_text = _format_history(chat_history or [])
+    known_details = format_known_details(customer)
 
     user_prompt = RAG_ANSWER_TEMPLATE.format(
-        context=context, history=history_text, question=question
+        known_details=known_details, context=context, history=history_text, question=question,
     )
     answer = llm_service.generate_simple(SYSTEM_PROMPT, user_prompt)
 

@@ -23,6 +23,17 @@ chatForm.addEventListener("submit", onSend);
 phoneInput.addEventListener("blur", maybeActivateChat);
 phoneInput.addEventListener("keydown", (e) => { if (e.key === "Enter") maybeActivateChat(); });
 
+// Handle Shift+Enter to send, Enter to create new line
+chatInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    if (e.shiftKey) {
+      e.preventDefault();
+      chatForm.dispatchEvent(new Event("submit"));
+    }
+    // Regular Enter allows default behavior (new line in textarea)
+  }
+});
+
 function maybeActivateChat() {
   const phone = phoneInput.value.trim();
   if (!phone) return;

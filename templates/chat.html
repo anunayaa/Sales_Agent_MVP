@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}AI Assistant · ZenturioTech{% endblock %}
+{% block title %}AI Assistant{% endblock %}
 {% block content %}
 
 <div class="page-header">
@@ -37,7 +37,7 @@
       <div class="chat-empty" id="chatEmptyState">Enter your phone number on the left to start chatting.</div>
     </div>
     <form id="chatForm" class="chat-input-row">
-      <input id="chatInput" type="text" placeholder="Ask about a product, get a recommendation..." autocomplete="off" disabled>
+      <textarea id="chatInput" placeholder="Ask about a product, get a recommendation..." autocomplete="off" disabled></textarea>
       <button type="submit" class="btn btn-primary" id="chatSendBtn" disabled>Send</button>
     </form>
   </div>

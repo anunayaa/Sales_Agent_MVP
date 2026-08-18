@@ -149,3 +149,21 @@ def get_recent_conversations(limit: int = 10) -> list[dict]:
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_shown_product_ids(conversation_id: int) -> set[int]:
+    """Product IDs already surfaced as a suggestion card in this conversation."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT product_id FROM shown_products WHERE conversation_id = ?",
+            (conversation_id,),
+        ).fetchall()
+    return {r["product_id"] for r in rows}
+
+
+def mark_products_shown(conversation_id: int, product_ids: list[int]) -> None:
+    with get_connection() as conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO shown_products (conversation_id, product_id) VALUES (?, ?)",
+            [(conversation_id, pid) for pid in product_ids if pid is not None],
+        )

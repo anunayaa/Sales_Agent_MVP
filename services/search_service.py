@@ -28,13 +28,40 @@ _STOPWORDS = {
     "this", "that", "can", "will", "need", "want", "have", "has", "please",
 }
 
+# Score bonus applied when the product's exact name appears in the query.
+# Exposed so callers (e.g. the chat route's "don't re-show the same product"
+# filter) can tell an explicit, deliberate product mention apart from an
+# incidental keyword match.
+NAME_MATCH_BONUS = 10
+
+# Multiplier applied to a product's base (pre-name-bonus) score when it's
+# priced above the customer's stated budget. This is a soft penalty, not a
+# hard exclusion: it pushes over-budget items down the ranking for generic
+# browsing queries, but an explicit name match still surfaces the product
+# (the name bonus is added AFTER this penalty), so asking about a specific
+# pricier item by name still works.
+OVER_BUDGET_PENALTY = 0.3
+
 
 def _tokenize(text: str) -> list[str]:
     return [w for w in _WORD_RE.findall(text.lower()) if w not in _STOPWORDS]
 
 
-def search_products(query: str, top_k: int = 3) -> list[dict]:
-    """Return the top-k products most relevant to `query`.
+def search_products(query: str, top_k: int = 3, max_price: float | None = None) -> list[dict]:
+    """Return the products most relevant to `query`.
+
+    max_price: when given (typically the customer's known budget), products
+    priced above it are deprioritized — see OVER_BUDGET_PENALTY — so budget
+    fits rank first for open-ended questions, without hiding pricier items
+    the customer asks about directly.
+
+    Beyond just taking the top-k by score, this also drops any hit that
+    isn't reasonably close to the best match (see RELEVANCE_RATIO below).
+    Without this, a focused query like "tell me more about the AquaPure RO
+    Mini" would still attach 2-3 barely-related products to the response —
+    which visually reads as "here are more recommendations" even when the
+    LLM's text doesn't say that. Collapsing to just the dominant match keeps
+    the UI (product cards) honest about what's actually relevant.
 
     Returns the same shape the RAG pipeline expects:
     [{"text": <flattened product text>, "metadata": {...}, "score": float}, ...]
@@ -61,15 +88,30 @@ def search_products(query: str, top_k: int = 3) -> list[dict]:
             elif any(token in h or h in token for h in haystack_tokens):
                 score += 0.5
 
+        if max_price is not None and product.price > max_price:
+            score *= OVER_BUDGET_PENALTY
+
         # Strong boost for a direct name match — customers often name the product.
+        # Applied AFTER the budget penalty so an explicit mention still wins.
         if product.name.lower() in query.lower():
-            score += 10
+            score += NAME_MATCH_BONUS
 
         if score > 0:
             scored.append((score, product))
 
+    if not scored:
+        return []
+
     scored.sort(key=lambda pair: pair[0], reverse=True)
-    top = scored[:top_k]
+
+    # Only keep hits within RELEVANCE_RATIO of the top score. A query that
+    # names one product (score dominated by the +10 name bonus) collapses to
+    # that single product; a general/category query where scores are closer
+    # together still returns several comparable matches.
+    RELEVANCE_RATIO = 0.5
+    top_score = scored[0][0]
+    relevant = [pair for pair in scored if pair[0] >= top_score * RELEVANCE_RATIO]
+    top = relevant[:top_k]
 
     return [
         {

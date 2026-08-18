@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, request
 from services import crm_service, rag_service, llm_service
 from services.lead_service import LeadSignals, score_lead, save_lead_record, is_repeat_visitor
 from services.conversation_intelligence_service import analyze_conversation
+from services.search_service import NAME_MATCH_BONUS
 
 bp = Blueprint("chat_api", __name__)
 
@@ -45,15 +46,46 @@ def send_message():
     crm_service.add_message(conversation_id, "user", message)
     history.append({"role": "user", "content": message})
 
+    # Fetched before the RAG call (not just at the end) so the prompt can see
+    # what's already known about this customer — this is what stops the LLM
+    # from re-asking for a name/email/budget already captured via the sidebar,
+    # and lets retrieval favor products within their stated budget.
+    customer = crm_service.get_customer_by_id(customer_id)
+
     try:
-        result = rag_service.answer_customer_question(message, history)
+        result = rag_service.answer_customer_question(message, history, customer=customer)
     except (llm_service.LLMConfigError, llm_service.LLMRequestError) as e:
         return jsonify({"error": str(e)}), 502
 
     answer = result["answer"]
     crm_service.add_message(conversation_id, "assistant", answer)
-    crm_service.log_enquiry(customer_id, None, message)
+
+    # Tie the enquiry to whichever product retrieval considered most relevant
+    # to this message (if any) — this is what powers the dashboard's
+    # "Popular Products" chart. Without a product_id here, that chart's
+    # query (which INNER JOINs enquiries to products) has nothing to match
+    # and stays empty no matter how many questions get asked.
+    top_product_id = result["retrieved"][0]["metadata"]["product_id"] if result["retrieved"] else None
+    crm_service.log_enquiry(customer_id, top_product_id, message)
     history.append({"role": "assistant", "content": answer})
+
+    # Only surface a product as a suggestion card the first time it comes up
+    # in this conversation. The LLM still gets the full retrieved context
+    # above to answer follow-up questions about it accurately — we're only
+    # trimming which products get re-attached as a "suggestion" card, so the
+    # UI stops repeating the same recommendation on every reply.
+    #
+    # Exception: if the customer explicitly names the product again (score
+    # includes the name-match bonus), show the card anyway — that's a
+    # deliberate re-mention, not an incidental keyword match, and suppressing
+    # it would make the app look unresponsive to a direct request.
+    already_shown = crm_service.get_shown_product_ids(conversation_id)
+    new_hits = [
+        h for h in result["retrieved"]
+        if h["metadata"]["product_id"] not in already_shown or h["score"] >= NAME_MATCH_BONUS
+    ]
+    if new_hits:
+        crm_service.mark_products_shown(conversation_id, [h["metadata"]["product_id"] for h in new_hits])
 
     # Best-effort: extract CRM fields / lead signals / summary from the
     # conversation. Never let a failure here break the chat reply itself.
@@ -84,7 +116,7 @@ def send_message():
         "answer": answer,
         "retrieved": [
             {"name": h["metadata"]["name"], "category": h["metadata"]["category"], "price": h["metadata"]["price"]}
-            for h in result["retrieved"]
+            for h in new_hits
         ],
         "customer_id": customer_id,
         "conversation_id": conversation_id,
