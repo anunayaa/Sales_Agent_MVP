@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from services import crm_service, rag_service, llm_service
+from services import crm_service, rag_service, llm_service, product_service
 from services.lead_service import LeadSignals, score_lead, save_lead_record, is_repeat_visitor
 from services.conversation_intelligence_service import analyze_conversation
-from services.search_service import NAME_MATCH_BONUS
+from services.search_service import NAME_MATCH_BONUS, has_suggestion_intent
 
 bp = Blueprint("chat_api", __name__)
 
@@ -69,23 +69,73 @@ def send_message():
     crm_service.log_enquiry(customer_id, top_product_id, message)
     history.append({"role": "assistant", "content": answer})
 
-    # Only surface a product as a suggestion card the first time it comes up
-    # in this conversation. The LLM still gets the full retrieved context
-    # above to answer follow-up questions about it accurately — we're only
-    # trimming which products get re-attached as a "suggestion" card, so the
-    # UI stops repeating the same recommendation on every reply.
-    #
-    # Exception: if the customer explicitly names the product again (score
-    # includes the name-match bonus), show the card anyway — that's a
-    # deliberate re-mention, not an incidental keyword match, and suppressing
-    # it would make the app look unresponsive to a direct request.
-    already_shown = crm_service.get_shown_product_ids(conversation_id)
-    new_hits = [
-        h for h in result["retrieved"]
-        if h["metadata"]["product_id"] not in already_shown or h["score"] >= NAME_MATCH_BONUS
+    # Product cards: identify products mentioned in the assistant's answer,
+    # explicitly named in the query, or retrieved for recommendation/browsing.
+    all_products = product_service.get_all_products()
+    mentioned_in_answer = [
+        p for p in all_products
+        if p.name.lower() in answer.lower()
     ]
-    if new_hits:
-        crm_service.mark_products_shown(conversation_id, [h["metadata"]["product_id"] for h in new_hits])
+
+    explicit_hits = [h for h in result["retrieved"] if h["score"] >= NAME_MATCH_BONUS]
+    is_suggestion = has_suggestion_intent(message)
+
+    candidate_cards: list[dict] = []
+    seen_ids = set()
+
+    # 1. Products recommended / mentioned in the assistant's answer
+    for p in mentioned_in_answer:
+        if p.id not in seen_ids:
+            seen_ids.add(p.id)
+            candidate_cards.append({
+                "product_id": p.id,
+                "name": p.name,
+                "category": p.category,
+                "price": p.price,
+                "explicit": True,
+            })
+
+    # 2. Products explicitly matched by query
+    for h in explicit_hits:
+        pid = h["metadata"]["product_id"]
+        if pid not in seen_ids:
+            seen_ids.add(pid)
+            candidate_cards.append({
+                "product_id": pid,
+                "name": h["metadata"]["name"],
+                "category": h["metadata"]["category"],
+                "price": h["metadata"]["price"],
+                "explicit": True,
+            })
+
+    # 3. If recommendation or suggestion intent, add retrieved options
+    if is_suggestion or not candidate_cards:
+        for h in result["retrieved"]:
+            pid = h["metadata"]["product_id"]
+            if pid not in seen_ids:
+                seen_ids.add(pid)
+                candidate_cards.append({
+                    "product_id": pid,
+                    "name": h["metadata"]["name"],
+                    "category": h["metadata"]["category"],
+                    "price": h["metadata"]["price"],
+                    "explicit": False,
+                })
+
+    already_shown = crm_service.get_shown_product_ids(conversation_id)
+
+    # For recommendation/suggestion turns or explicit mentions, always show the cards.
+    # For repetitive non-recommendation follow-ups, avoid duplicate cards.
+    if is_suggestion or bool(mentioned_in_answer) or explicit_hits:
+        final_cards = candidate_cards[:4]
+    else:
+        final_cards = [
+            c for c in candidate_cards
+            if c["product_id"] not in already_shown or c["explicit"]
+        ][:4]
+
+    if final_cards:
+        crm_service.mark_products_shown(conversation_id, [c["product_id"] for c in final_cards])
 
     # Best-effort: extract CRM fields / lead signals / summary from the
     # conversation. Never let a failure here break the chat reply itself.
@@ -115,8 +165,8 @@ def send_message():
     return jsonify({
         "answer": answer,
         "retrieved": [
-            {"name": h["metadata"]["name"], "category": h["metadata"]["category"], "price": h["metadata"]["price"]}
-            for h in new_hits
+            {"name": c["name"], "category": c["category"], "price": c["price"]}
+            for c in final_cards
         ],
         "customer_id": customer_id,
         "conversation_id": conversation_id,

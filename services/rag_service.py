@@ -40,7 +40,18 @@ def answer_customer_question(
     and lets retrieval favor products within the customer's stated budget.
     """
     max_price = customer.budget if customer and customer.budget else None
-    retrieved = search_products(question, top_k=top_k, max_price=max_price)
+
+    # Build contextual text from recent conversation turns & known customer interests
+    context_parts = []
+    if customer and customer.interested_product:
+        context_parts.append(customer.interested_product)
+    for turn in (chat_history or [])[-4:]:
+        context_parts.append(turn.get("content", ""))
+    context_text = " ".join(context_parts) if context_parts else None
+
+    retrieved = search_products(
+        question, top_k=top_k, max_price=max_price, context_text=context_text
+    )
     context = build_context_block(retrieved)
     history_text = _format_history(chat_history or [])
     known_details = format_known_details(customer)
