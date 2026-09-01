@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from services import crm_service, rag_service, llm_service, product_service
+from services import crm_service, rag_service, llm_service
 from services.lead_service import LeadSignals, score_lead, save_lead_record, is_repeat_visitor
 from services.conversation_intelligence_service import analyze_conversation
 from services.search_service import NAME_MATCH_BONUS, has_suggestion_intent
@@ -72,70 +72,53 @@ def send_message():
     crm_service.log_enquiry(customer_id, top_product_id, message)
     history.append({"role": "assistant", "content": answer})
 
-    # Product cards: identify products mentioned in the assistant's answer,
-    # explicitly named in the query, or retrieved for recommendation/browsing.
-    all_products = product_service.get_all_products()
-    mentioned_in_answer = [
-        p for p in all_products
-        if p.name.lower() in answer.lower()
-    ]
-
+    # Product cards: driven ONLY by what the customer asked for — never by
+    # scanning the assistant's answer text for product names. Previously a
+    # card was attached whenever any product name literally appeared in the
+    # LLM's reply, which was true for almost every response (routine detail
+    # answers mention the product name naturally) and meant clicking a card
+    # to "tell me more" re-attached that exact same card to its own answer.
+    # Now:
+    #   - a browsing/recommendation ask ("show me your options", "what do
+    #     you have") shows whatever was retrieved for it, and
+    #   - a message that explicitly names a specific product only gets a
+    #     card if that product hasn't already been shown in this
+    #     conversation — so asking follow-up questions about something
+    #     already on screen (including the "tell me more" message a card
+    #     click itself sends) doesn't redundantly re-show its card.
+    # Anything else (routine follow-ups with no browsing intent and no new
+    # product named) gets no cards at all.
+    already_shown = crm_service.get_shown_product_ids(conversation_id)
     explicit_hits = [h for h in result["retrieved"] if h["score"] >= NAME_MATCH_BONUS]
     is_suggestion = has_suggestion_intent(message)
 
     candidate_cards: list[dict] = []
     seen_ids = set()
 
-    # 1. Products recommended / mentioned in the assistant's answer
-    for p in mentioned_in_answer:
-        if p.id not in seen_ids:
-            seen_ids.add(p.id)
-            candidate_cards.append({
-                "product_id": p.id,
-                "name": p.name,
-                "category": p.category,
-                "price": p.price,
-                "explicit": True,
-            })
-
-    # 2. Products explicitly matched by query
-    for h in explicit_hits:
-        pid = h["metadata"]["product_id"]
+    def _add_card(pid, name, category, price):
         if pid not in seen_ids:
             seen_ids.add(pid)
             candidate_cards.append({
-                "product_id": pid,
-                "name": h["metadata"]["name"],
-                "category": h["metadata"]["category"],
-                "price": h["metadata"]["price"],
-                "explicit": True,
+                "product_id": pid, "name": name, "category": category, "price": price,
             })
 
-    # 3. If recommendation or suggestion intent, add retrieved options
-    if is_suggestion or not candidate_cards:
+    if is_suggestion:
+        # Customer asked to browse/compare/get recommendations — show what
+        # was retrieved for that ask, even if some of it was shown earlier
+        # (they asked to see it again).
         for h in result["retrieved"]:
-            pid = h["metadata"]["product_id"]
-            if pid not in seen_ids:
-                seen_ids.add(pid)
-                candidate_cards.append({
-                    "product_id": pid,
-                    "name": h["metadata"]["name"],
-                    "category": h["metadata"]["category"],
-                    "price": h["metadata"]["price"],
-                    "explicit": False,
-                })
-
-    already_shown = crm_service.get_shown_product_ids(conversation_id)
-
-    # For recommendation/suggestion turns or explicit mentions, always show the cards.
-    # For repetitive non-recommendation follow-ups, avoid duplicate cards.
-    if is_suggestion or bool(mentioned_in_answer) or explicit_hits:
-        final_cards = candidate_cards[:4]
+            m = h["metadata"]
+            _add_card(m["product_id"], m["name"], m["category"], m["price"])
     else:
-        final_cards = [
-            c for c in candidate_cards
-            if c["product_id"] not in already_shown or c["explicit"]
-        ][:4]
+        # Not a browsing ask — only introduce a card for a product the
+        # customer explicitly named, and only the first time.
+        for h in explicit_hits:
+            pid = h["metadata"]["product_id"]
+            if pid not in already_shown:
+                m = h["metadata"]
+                _add_card(pid, m["name"], m["category"], m["price"])
+
+    final_cards = candidate_cards[:4]
 
     if final_cards:
         crm_service.mark_products_shown(conversation_id, [c["product_id"] for c in final_cards])

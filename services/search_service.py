@@ -13,6 +13,12 @@ _STOPWORDS = {
     "the", "a", "an", "is", "are", "do", "does", "for", "of", "to", "in", "on",
     "and", "or", "with", "what", "how", "i", "me", "my", "you", "your", "it",
     "this", "that", "can", "will", "need", "want", "have", "has", "please",
+    # Generic connector/filler words that occasionally appear verbatim inside
+    # unrelated product copy (e.g. "two-way audio" on a doorbell) and were
+    # causing coincidental exact-word matches on totally unrelated products
+    # for queries that don't actually name anything specific — these carry
+    # no real product-relevance signal on their own.
+    "two", "one", "also", "get", "some",
 }
 
 # Score bonus applied when the product's exact name appears in the query.
@@ -28,6 +34,14 @@ NAME_MATCH_BONUS = 10
 # (the name bonus is added AFTER this penalty), so asking about a specific
 # pricier item by name still works.
 OVER_BUDGET_PENALTY = 0.3
+
+# Minimum length (for both sides) before the fuzzy "partial match" fallback
+# below kicks in. Below this length, substring checks produce nonsense
+# coincidental matches — e.g. the query word "products" contains "ro" as a
+# substring, which used to spuriously match every product with "RO" in its
+# name (AquaPure RO 7-Stage, AquaPure RO Mini), starving every other
+# category out of a generic "what products do you have" query.
+_MIN_FUZZY_LEN = 4
 
 # Phrases that signal the customer is actually asking to browse/see options or get recommendations,
 # as opposed to asking a detail question about something already discussed
@@ -65,6 +79,22 @@ def _tokenize(text: str) -> list[str]:
     return [w for w in _WORD_RE.findall(text.lower()) if w not in _STOPWORDS]
 
 
+def _fuzzy_match(token: str, haystack_tokens) -> bool:
+    """A conservative partial-match check: true only when one word is a
+    genuine prefix of the other (catches plurals/word-forms like
+    "purifier"/"purifiers", "camera"/"cameras"), and only once both words
+    are long enough that a prefix match is meaningful. This replaces a plain
+    "is this a substring anywhere" check, which matched short, coincidental
+    fragments (e.g. "ro" inside "products") and let unrelated products
+    outscore everything else on generic browsing queries."""
+    if len(token) < _MIN_FUZZY_LEN:
+        return False
+    return any(
+        len(h) >= _MIN_FUZZY_LEN and (token.startswith(h) or h.startswith(token))
+        for h in haystack_tokens
+    )
+
+
 def _score_products(
     products: list,
     tokens: list[str],
@@ -83,7 +113,7 @@ def _score_products(
         for token in tokens:
             if token in haystack_tokens:
                 score += haystack_tokens[token]
-            elif any(token in h or h in token for h in haystack_tokens):
+            elif _fuzzy_match(token, haystack_tokens):
                 score += 0.5
 
         if max_price is not None and product.price > max_price:
@@ -117,8 +147,10 @@ def search_products(
     to disambiguate short follow-ups like "which one do you recommend?".
 
     If the query has recommendation/suggestion intent or is a broad catalog
-    inquiry that yields no direct keyword matches, representative catalog products
-    (favoring the budget if provided) are returned.
+    inquiry that yields no direct keyword matches, the FULL eligible catalog
+    (favoring the budget if provided) is returned, uncapped — see the
+    browse-fallback block below. `top_k` only limits *focused* keyword/name
+    matches; it does not truncate a "what do you have" style listing.
     """
     products = get_all_products()
     if not products:
@@ -134,21 +166,33 @@ def search_products(
             scored = _score_products(products, context_tokens, context_text, max_price=max_price)
 
     # If still no keyword matches but the query asks for recommendations / browsing / options,
-    # provide a diverse selection of catalog products (respecting budget if given)
-    if not scored and (has_suggestion_intent(query) or not query_tokens):
+    # list the FULL eligible catalog (favoring budget if provided) — no cap.
+    # This is deliberately uncapped, unlike `top_k` (which stays tight for a
+    # *focused* single-product question): when the customer is asking what's
+    # available, they should see the whole range, however large the catalog
+    # grows, not a truncated sample. Diverse-category ordering is kept (one
+    # per category first) purely so the listing reads sensibly, not to cut
+    # anything off.
+    #
+    # Also triggers when the only thing found so far is a weak, coincidental
+    # fuzzy match (score < 1.0 — i.e. not even one full keyword hit) on a
+    # suggestion-style query, e.g. "show me your full catalog" fuzzy-matching
+    # "full" against an unrelated product's FAQ ("charge fully") shouldn't be
+    # allowed to stand in for an actual catalog listing.
+    has_weak_match_only = bool(scored) and scored[0][0] < 1.0
+    effective_k = top_k
+    if (not scored or has_weak_match_only) and (has_suggestion_intent(query) or not query_tokens):
         eligible = [p for p in products if (max_price is None or p.price <= max_price)] or products
-        # Pick diverse products across categories if possible
+        effective_k = max(top_k, len(eligible))  # uncapped: covers the whole eligible catalog
+        # Order diverse-first (one per category, then the rest) purely for a
+        # sensible reading order — every eligible product is still included.
         seen_cats = set()
         picked = []
         for p in eligible:
             if p.category not in seen_cats:
                 seen_cats.add(p.category)
                 picked.append((1.0, p))
-                if len(picked) >= top_k:
-                    break
         for p in eligible:
-            if len(picked) >= top_k:
-                break
             if (1.0, p) not in picked:
                 picked.append((1.0, p))
         scored = picked
@@ -164,7 +208,7 @@ def search_products(
     else:
         relevant = scored
 
-    top = relevant[:top_k]
+    top = relevant[:effective_k]
 
     return [
         {
