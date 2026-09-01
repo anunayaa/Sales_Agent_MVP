@@ -11,7 +11,7 @@ async function loadStats() {
   try {
     const s = await apiGet("/api/dashboard/stats");
     const cards = document.querySelectorAll("#kpiRow .kpi-card");
-    const values = [s.total_customers, s.total_enquiries, s.hot_leads, s.warm_leads];
+    const values = [s.total_customers, s.total_enquiries, s.hot_leads, s.warm_leads, s.converted_leads];
     cards.forEach((card, i) => {
       card.querySelector(".kpi-value").textContent = values[i];
     });
@@ -26,10 +26,10 @@ async function loadLeadChart() {
     new Chart(document.getElementById("leadChart"), {
       type: "doughnut",
       data: {
-        labels: ["Hot", "Warm", "Cold"],
+        labels: ["Hot", "Warm", "Cold", "Converted"],
         datasets: [{
-          data: [s.hot_leads, s.warm_leads, s.cold_leads],
-          backgroundColor: ["#DC2626", "#EA580C", "#94A3B8"],
+          data: [s.hot_leads, s.warm_leads, s.cold_leads, s.converted_leads],
+          backgroundColor: ["#DC2626", "#EA580C", "#94A3B8", "#16A34A"],
           borderWidth: 0,
         }],
       },

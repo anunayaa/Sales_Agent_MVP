@@ -29,6 +29,7 @@ class ConversationInsights:
     interested_product: str | None = None
     urgency: bool = False
     quotation_requested: bool = False
+    purchase_intent: bool = False
     summary: str = ""
 
 
@@ -62,5 +63,6 @@ def analyze_conversation(messages: list[dict]) -> ConversationInsights:
         interested_product=data.get("interested_product") or None,
         urgency=bool(data.get("urgency", False)),
         quotation_requested=bool(data.get("quotation_requested", False)),
+        purchase_intent=bool(data.get("purchase_intent", False)),
         summary=data.get("summary") or "",
     )

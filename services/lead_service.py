@@ -17,6 +17,8 @@ class LeadSignals:
     urgency: bool = False              # customer expressed urgency ("need it this week" etc.)
     quotation_requested: bool = False
     repeat_visitor: bool = False       # customer has prior conversations
+    purchase_intent: bool = False      # ready to buy / asking how to complete the order or delivery
+    repeated_product_interest: bool = False  # asked about the same product more than once
 
 
 @dataclass
@@ -27,6 +29,16 @@ class LeadResult:
 
 
 BUDGET_THRESHOLD = 20000  # ₹20,000 per spec example
+
+# purchase_intent is weighted to clear the Hot threshold (70) on its own —
+# a customer confirming they want to buy, or asking how to complete the
+# order/delivery, should read as Hot even with no other signals present.
+PURCHASE_INTENT_SCORE = 70
+
+# repeated_product_interest is weighted to clear the Warm threshold (40) on
+# its own — repeatedly asking about the same product is a meaningfully
+# stronger signal than a single question, even without budget/urgency.
+REPEATED_PRODUCT_INTEREST_SCORE = 40
 
 
 def score_lead(signals: LeadSignals) -> LeadResult:
@@ -48,6 +60,21 @@ def score_lead(signals: LeadSignals) -> LeadResult:
     if signals.repeat_visitor:
         score += 10
         reasons.append("Repeat visitor (+10)")
+
+    if signals.purchase_intent:
+        score += PURCHASE_INTENT_SCORE
+        reasons.append(f"Confirmed purchase intent / asked how to proceed with order or delivery (+{PURCHASE_INTENT_SCORE})")
+
+    if signals.repeated_product_interest:
+        score += REPEATED_PRODUCT_INTEREST_SCORE
+        reasons.append(f"Asked about the same product more than once (+{REPEATED_PRODUCT_INTEREST_SCORE})")
+
+    # The individual weights above are additive and can sum past 100 (e.g.
+    # budget + urgency + purchase_intent = 140) — they're independent rule
+    # weights, not fractions of a whole. Cap the stored/displayed score at
+    # 100 so it always reads as a clean 0-100 "how qualified" scale, since
+    # the UI (progress bar, customer detail panel) presents it that way.
+    score = min(score, 100)
 
     if score >= settings.lead_hot_threshold:
         status = "Hot"

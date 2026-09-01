@@ -22,6 +22,34 @@ const chatForm = document.getElementById("chatForm");
 chatForm.addEventListener("submit", onSend);
 phoneInput.addEventListener("blur", maybeActivateChat);
 phoneInput.addEventListener("keydown", (e) => { if (e.key === "Enter") maybeActivateChat(); });
+phoneInput.addEventListener("input", () => {
+  // Keep only digits and cap at 10, so pasted/typed junk like "+91 98765-43210"
+  // gets cleaned up as the person types instead of failing silently at submit time.
+  const digitsOnly = phoneInput.value.replace(/\D/g, "").slice(0, 10);
+  if (digitsOnly !== phoneInput.value) phoneInput.value = digitsOnly;
+  hidePhoneHint();
+});
+
+const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
+
+function validatePhone(phone) {
+  if (!INDIAN_MOBILE_RE.test(phone)) {
+    showPhoneHint("Enter a valid 10-digit mobile number starting with 6-9.");
+    return false;
+  }
+  return true;
+}
+
+function showPhoneHint(text) {
+  const hint = document.getElementById("phoneHint");
+  hint.textContent = text;
+  hint.style.color = "var(--danger)";
+  hint.style.display = "block";
+}
+
+function hidePhoneHint() {
+  document.getElementById("phoneHint").style.display = "none";
+}
 
 // Handle Shift+Enter to send, Enter to create new line
 chatInput.addEventListener("keydown", (e) => {
@@ -38,6 +66,7 @@ function maybeActivateChat() {
   const phone = phoneInput.value.trim();
   if (!phone) return;
   if (phone === chatState.boundPhone) return; // already active for this phone
+  if (!validatePhone(phone)) return;
 
   // New phone number => fresh conversation.
   chatState.boundPhone = phone;
@@ -65,6 +94,7 @@ async function onSend(e) {
 async function submitMessage(message) {
   const phone = phoneInput.value.trim();
   if (!phone) { showToast("Enter a phone number first.", true); return; }
+  if (!validatePhone(phone)) { showToast("Enter a valid 10-digit mobile number.", true); return; }
   if (!message) return;
 
   maybeActivateChat();

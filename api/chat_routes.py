@@ -16,6 +16,7 @@ from services import crm_service, rag_service, llm_service, product_service
 from services.lead_service import LeadSignals, score_lead, save_lead_record, is_repeat_visitor
 from services.conversation_intelligence_service import analyze_conversation
 from services.search_service import NAME_MATCH_BONUS, has_suggestion_intent
+from services.validation import normalize_phone, PhoneValidationError
 
 bp = Blueprint("chat_api", __name__)
 
@@ -24,12 +25,14 @@ bp = Blueprint("chat_api", __name__)
 def send_message():
     data = request.get_json(silent=True) or {}
 
-    phone = (data.get("phone") or "").strip()
     message = (data.get("message") or "").strip()
-    if not phone:
-        return jsonify({"error": "phone is required"}), 400
     if not message:
         return jsonify({"error": "message is required"}), 400
+
+    try:
+        phone = normalize_phone(data.get("phone") or "")
+    except PhoneValidationError as e:
+        return jsonify({"error": str(e)}), 400
 
     name = (data.get("name") or "").strip() or None
     email = (data.get("email") or "").strip() or None
@@ -151,14 +154,26 @@ def send_message():
             conversation_summary=insights.summary or None,
         )
         customer = crm_service.get_customer_by_id(customer_id)
-        signals = LeadSignals(
-            budget=customer.budget, urgency=insights.urgency,
-            quotation_requested=insights.quotation_requested,
-            repeat_visitor=is_repeat_visitor(customer_id),
-        )
-        lead_result = score_lead(signals)
-        crm_service.update_lead_status(customer_id, lead_result.status, lead_result.score)
-        save_lead_record(customer_id, lead_result)
+        # A "Converted" customer has already completed a booking/purchase —
+        # don't let a routine chat message re-run Hot/Warm/Cold scoring and
+        # knock them back out of "Converted". (Someone starting a fresh
+        # purchase later is a product decision worth its own explicit flow,
+        # not something that should happen implicitly on the next message.)
+        if customer.lead_status != "Converted":
+            repeated_product_interest = (
+                top_product_id is not None
+                and crm_service.count_enquiries_for_product(customer_id, top_product_id) >= 2
+            )
+            signals = LeadSignals(
+                budget=customer.budget, urgency=insights.urgency,
+                quotation_requested=insights.quotation_requested,
+                repeat_visitor=is_repeat_visitor(customer_id),
+                purchase_intent=insights.purchase_intent,
+                repeated_product_interest=repeated_product_interest,
+            )
+            lead_result = score_lead(signals)
+            crm_service.update_lead_status(customer_id, lead_result.status, lead_result.score)
+            save_lead_record(customer_id, lead_result)
 
     customer = crm_service.get_customer_by_id(customer_id)
 

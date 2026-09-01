@@ -23,12 +23,14 @@ def stats():
     hot = sum(1 for c in customers if c.lead_status == "Hot")
     warm = sum(1 for c in customers if c.lead_status == "Warm")
     cold = sum(1 for c in customers if c.lead_status == "Cold")
+    converted = sum(1 for c in customers if c.lead_status == "Converted")
     return jsonify({
         "total_customers": len(customers),
         "total_enquiries": _scalar("SELECT COUNT(*) FROM enquiries"),
         "hot_leads": hot,
         "warm_leads": warm,
         "cold_leads": cold,
+        "converted_leads": converted,
     })
 
 

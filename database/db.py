@@ -20,7 +20,12 @@ CREATE TABLE IF NOT EXISTS customers (
     email TEXT,
     budget REAL,
     interested_product TEXT,
-    lead_status TEXT DEFAULT 'Cold',      -- Hot / Warm / Cold
+    lead_status TEXT DEFAULT 'Cold',      -- Hot / Warm / Cold / Converted
+                                           -- 'Converted' is a terminal state set when a
+                                           -- customer's booking is marked 'Completed'
+                                           -- (see services.booking_service.update_booking_status);
+                                           -- it is not overwritten by the chat's automatic
+                                           -- Hot/Warm/Cold scoring (see api.chat_routes).
     lead_score INTEGER DEFAULT 0,
     conversation_summary TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,

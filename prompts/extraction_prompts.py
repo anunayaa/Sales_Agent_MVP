@@ -13,8 +13,20 @@ Respond with ONLY a JSON object (no markdown, no commentary) with exactly these 
   "interested_product": string or null,// product name/category they seem interested in, or null
   "urgency": boolean,                  // true if customer expresses time pressure / needs it soon
   "quotation_requested": boolean,      // true if customer asked for a price/quote/quotation
+  "purchase_intent": boolean,          // true if the customer is ready to buy — see below
   "summary": string                    // 1-2 sentence summary of the conversation so far
 }
+
+"purchase_intent" is a strong buying signal, distinct from just asking about price. Set it true
+when the customer:
+- explicitly says they want to buy / take / go ahead with a specific product ("I'll take it",
+  "let's go with this one", "book it for me"), OR
+- asks how to actually complete the purchase — checkout, payment, order steps, or how/when it
+  can be delivered or installed ("how do I place the order", "when can this be delivered",
+  "how do we proceed from here").
+Just asking about price, specs, or comparing options is NOT purchase intent on its own — only
+set this true when the customer has moved from evaluating to actually committing or asking for
+next steps to close the sale.
 
 Rules:
 - Never invent values. If a field was not mentioned, use null (or false for booleans).

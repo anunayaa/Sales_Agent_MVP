@@ -54,6 +54,7 @@ const LEAD_BADGE = {
   Hot: { cls: "badge-hot", emoji: "🔥" },
   Warm: { cls: "badge-warm", emoji: "🟠" },
   Cold: { cls: "badge-cold", emoji: "⚪" },
+  Converted: { cls: "badge-converted", emoji: "✅" },
 };
 
 function leadBadgeHtml(status) {

@@ -30,6 +30,7 @@
   --hot-bg: #FEF2F2; --hot-fg: #DC2626;
   --warm-bg: #FFF7ED; --warm-fg: #EA580C;
   --cold-bg: #F1F5F9; --cold-fg: #475569;
+  --converted-bg: #F0FDF4; --converted-fg: #16A34A;
 
   --booking-scheduled-bg: #EEF2FF; --booking-scheduled-fg: #4338CA;
   --booking-completed-bg: #F0FDF4; --booking-completed-fg: #16A34A;
@@ -203,6 +204,7 @@ a { text-decoration: none; color: inherit; }
 .badge-hot { background: var(--hot-bg); color: var(--hot-fg); }
 .badge-warm { background: var(--warm-bg); color: var(--warm-fg); }
 .badge-cold { background: var(--cold-bg); color: var(--cold-fg); }
+.badge-converted { background: var(--converted-bg); color: var(--converted-fg); }
 .badge-scheduled { background: var(--booking-scheduled-bg); color: var(--booking-scheduled-fg); }
 .badge-completed { background: var(--booking-completed-bg); color: var(--booking-completed-fg); }
 .badge-cancelled { background: var(--booking-cancelled-bg); color: var(--booking-cancelled-fg); }

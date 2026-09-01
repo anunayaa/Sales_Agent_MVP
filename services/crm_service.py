@@ -91,6 +91,24 @@ def update_lead_status(customer_id: int, status: str, score: int) -> None:
         )
 
 
+def mark_converted(customer_id: int) -> None:
+    """Moves a customer to the 'Converted' lead status.
+
+    This is a distinct terminal state from Hot/Warm/Cold — it means the sale
+    is done, not just that the lead is promising. Called when a booking tied
+    to this customer is marked 'Completed' (see services.booking_service),
+    since the MVP has no payment gateway to hook into instead (excluded by
+    the SRD). Score is kept at 100 so it still reads as "fully progressed"
+    anywhere the numeric score is displayed (e.g. the chat sidebar's progress bar).
+    """
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE customers SET lead_status = 'Converted', lead_score = 100, "
+            "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (customer_id,),
+        )
+
+
 def get_all_customers() -> list[Customer]:
     with get_connection() as conn:
         rows = conn.execute("SELECT * FROM customers ORDER BY updated_at DESC").fetchall()
@@ -137,6 +155,20 @@ def log_enquiry(customer_id: int, product_id: int | None, question: str) -> None
             "INSERT INTO enquiries (customer_id, product_id, question) VALUES (?, ?, ?)",
             (customer_id, product_id, question),
         )
+
+
+def count_enquiries_for_product(customer_id: int, product_id: int) -> int:
+    """How many times this customer has asked about this specific product
+    (across all their conversations, including the message just logged).
+    Used by lead scoring to detect "asked about the same product more than
+    once" — counted from the enquiries table directly rather than left to
+    the LLM's judgment, since it's a plain fact the database already has."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM enquiries WHERE customer_id = ? AND product_id = ?",
+            (customer_id, product_id),
+        ).fetchone()
+    return row["c"]
 
 
 def get_recent_conversations(limit: int = 10) -> list[dict]:

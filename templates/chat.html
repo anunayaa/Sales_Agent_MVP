@@ -13,7 +13,9 @@
     <p class="subtitle small">Phone is how we find or create your CRM record. Other details are optional — the assistant also picks them up automatically as you chat.</p>
 
     <label for="custPhone">Phone number</label>
-    <input id="custPhone" type="text" placeholder="98765xxxxx">
+    <input id="custPhone" type="tel" inputmode="numeric" maxlength="10"
+           pattern="[6-9][0-9]{9}" placeholder="98765xxxxx" autocomplete="tel">
+    <p class="subtitle small" id="phoneHint" style="display:none;"></p>
 
     <label for="custName">Name (optional)</label>
     <input id="custName" type="text">
